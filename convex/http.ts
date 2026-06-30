@@ -73,27 +73,42 @@ async function tt(token: string, method: string, path: string, body?: unknown) {
 const TOOLS = [
   {
     name: "ticktick_get_projects",
-    description: "List all TickTick projects/lists",
+    description:
+      "List all TickTick projects/lists. The Inbox is always included as the first item with id 'inbox'. Use these ids with ticktick_get_tasks.",
+    inputSchema: { type: "object", properties: {}, required: [] },
+  },
+  {
+    name: "ticktick_get_inbox_tasks",
+    description:
+      "Get all tasks in the TickTick Inbox. No parameters needed. Use this to see what's in the inbox without having to know a project id.",
     inputSchema: { type: "object", properties: {}, required: [] },
   },
   {
     name: "ticktick_get_tasks",
-    description: "Get all tasks in a TickTick project. Call ticktick_get_projects first to get projectId.",
+    description:
+      "Get all tasks in a TickTick project. Use projectId from ticktick_get_projects. Pass projectId='inbox' to read the Inbox.",
     inputSchema: {
       type: "object",
       properties: {
-        projectId: { type: "string", description: "Project ID" },
+        projectId: {
+          type: "string",
+          description: "Project ID from ticktick_get_projects, or 'inbox' for the Inbox",
+        },
       },
       required: ["projectId"],
     },
   },
   {
     name: "ticktick_get_task",
-    description: "Get details of a specific task",
+    description:
+      "Get details of a specific task by its id. Use projectId='inbox' for inbox tasks.",
     inputSchema: {
       type: "object",
       properties: {
-        projectId: { type: "string", description: "Project ID" },
+        projectId: {
+          type: "string",
+          description: "Project ID, or 'inbox' for inbox tasks",
+        },
         taskId: { type: "string", description: "Task ID" },
       },
       required: ["projectId", "taskId"],
@@ -101,14 +116,21 @@ const TOOLS = [
   },
   {
     name: "ticktick_create_task",
-    description: "Create a new task in TickTick",
+    description:
+      "Create a new task in TickTick. Omit projectId (or pass 'inbox') to create in the Inbox.",
     inputSchema: {
       type: "object",
       properties: {
         title: { type: "string", description: "Task title" },
-        projectId: { type: "string", description: "Project ID (omit for inbox)" },
+        projectId: {
+          type: "string",
+          description: "Project ID to add the task to. Omit or pass 'inbox' for the Inbox.",
+        },
         content: { type: "string", description: "Task notes/description" },
-        dueDate: { type: "string", description: "Due date ISO 8601, e.g. 2024-12-31T10:00:00+0000" },
+        dueDate: {
+          type: "string",
+          description: "Due date in ISO 8601, e.g. 2024-12-31T10:00:00+0000",
+        },
         priority: { type: "number", description: "0=none 1=low 3=medium 5=high" },
       },
       required: ["title"],
@@ -116,27 +138,55 @@ const TOOLS = [
   },
   {
     name: "ticktick_update_task",
-    description: "Update fields on an existing task",
+    description:
+      "Update fields on an existing task. Use projectId='inbox' for inbox tasks. Only provided fields are changed.",
     inputSchema: {
       type: "object",
       properties: {
         taskId: { type: "string", description: "Task ID" },
-        projectId: { type: "string", description: "Project ID" },
+        projectId: {
+          type: "string",
+          description: "Current project ID of the task, or 'inbox'",
+        },
         title: { type: "string" },
         content: { type: "string" },
-        dueDate: { type: "string" },
+        dueDate: { type: "string", description: "ISO 8601 datetime string" },
         priority: { type: "number", description: "0=none 1=low 3=medium 5=high" },
       },
       required: ["taskId", "projectId"],
     },
   },
   {
-    name: "ticktick_complete_task",
-    description: "Mark a task as complete",
+    name: "ticktick_move_task",
+    description:
+      "Move a task from one project to another. Use 'inbox' as fromProjectId or toProjectId to move to/from the Inbox.",
     inputSchema: {
       type: "object",
       properties: {
-        projectId: { type: "string" },
+        taskId: { type: "string", description: "Task ID to move" },
+        fromProjectId: {
+          type: "string",
+          description: "Current project ID of the task, or 'inbox'",
+        },
+        toProjectId: {
+          type: "string",
+          description: "Destination project ID, or 'inbox'",
+        },
+      },
+      required: ["taskId", "fromProjectId", "toProjectId"],
+    },
+  },
+  {
+    name: "ticktick_complete_task",
+    description:
+      "Mark a task as complete. Use projectId='inbox' for inbox tasks.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: {
+          type: "string",
+          description: "Project ID of the task, or 'inbox'",
+        },
         taskId: { type: "string" },
       },
       required: ["projectId", "taskId"],
@@ -144,11 +194,15 @@ const TOOLS = [
   },
   {
     name: "ticktick_delete_task",
-    description: "Delete a task",
+    description:
+      "Delete a task permanently. Use projectId='inbox' for inbox tasks.",
     inputSchema: {
       type: "object",
       properties: {
-        projectId: { type: "string" },
+        projectId: {
+          type: "string",
+          description: "Project ID of the task, or 'inbox'",
+        },
         taskId: { type: "string" },
       },
       required: ["projectId", "taskId"],
@@ -158,12 +212,19 @@ const TOOLS = [
 
 // ─── Tool execution ───────────────────────────────────────────────────────────
 
+const INBOX_ENTRY = { id: "inbox", name: "Inbox", kind: "INBOX", closed: false };
+
 async function callTool(ctx: any, name: string, args: Record<string, any>): Promise<unknown> {
   const token = await getValidToken(ctx);
 
   switch (name) {
-    case "ticktick_get_projects":
-      return tt(token, "GET", "/project");
+    case "ticktick_get_projects": {
+      const projects = await tt(token, "GET", "/project");
+      return [INBOX_ENTRY, ...(Array.isArray(projects) ? projects : [])];
+    }
+
+    case "ticktick_get_inbox_tasks":
+      return tt(token, "GET", "/project/inbox/data");
 
     case "ticktick_get_tasks":
       return tt(token, "GET", `/project/${args.projectId}/data`);
@@ -174,7 +235,7 @@ async function callTool(ctx: any, name: string, args: Record<string, any>): Prom
     case "ticktick_create_task": {
       const { title, projectId, content, dueDate, priority } = args;
       const body: Record<string, unknown> = { title };
-      if (projectId) body.projectId = projectId;
+      if (projectId && projectId !== "inbox") body.projectId = projectId;
       if (content) body.content = content;
       if (dueDate) body.dueDate = dueDate;
       if (priority !== undefined) body.priority = priority;
@@ -184,6 +245,19 @@ async function callTool(ctx: any, name: string, args: Record<string, any>): Prom
     case "ticktick_update_task": {
       const { taskId, projectId, ...rest } = args;
       return tt(token, "POST", `/task/${taskId}`, { id: taskId, projectId, ...rest });
+    }
+
+    case "ticktick_move_task": {
+      const { taskId, fromProjectId, toProjectId } = args;
+      // Fetch the current task first to carry over its fields
+      const task: any = await tt(token, "GET", `/project/${fromProjectId}/task/${taskId}`);
+      const body: Record<string, unknown> = {
+        ...task,
+        id: taskId,
+        projectId: toProjectId === "inbox" ? undefined : toProjectId,
+      };
+      if (toProjectId === "inbox") delete body.projectId;
+      return tt(token, "POST", `/task/${taskId}`, body);
     }
 
     case "ticktick_complete_task":
@@ -211,7 +285,7 @@ async function handleMessage(ctx: any, msg: any): Promise<any> {
           result: {
             protocolVersion: "2024-11-05",
             capabilities: { tools: {} },
-            serverInfo: { name: "ticktick-mcp", version: "1.0.0" },
+            serverInfo: { name: "ticktick-mcp", version: "1.1.0" },
           },
         };
 
