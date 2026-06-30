@@ -248,15 +248,9 @@ async function callTool(ctx: any, name: string, args: Record<string, any>): Prom
     }
 
     case "ticktick_move_task": {
-      const { taskId, fromProjectId, toProjectId } = args;
-      // Fetch the current task first to carry over its fields
-      const task: any = await tt(token, "GET", `/project/${fromProjectId}/task/${taskId}`);
-      const body: Record<string, unknown> = {
-        ...task,
-        id: taskId,
-        projectId: toProjectId === "inbox" ? undefined : toProjectId,
-      };
-      if (toProjectId === "inbox") delete body.projectId;
+      const { taskId, toProjectId } = args;
+      const body: Record<string, unknown> = { id: taskId };
+      if (toProjectId !== "inbox") body.projectId = toProjectId;
       return tt(token, "POST", `/task/${taskId}`, body);
     }
 

@@ -15,9 +15,9 @@ Once set up, you can ask Claude things like:
 | `ticktick_get_inbox_tasks` | Get all Inbox tasks — no parameters needed |
 | `ticktick_get_tasks` | Get tasks from any project; pass `projectId='inbox'` for Inbox |
 | `ticktick_get_task` | Get a specific task; use `projectId='inbox'` for inbox tasks |
-| `ticktick_create_task` | Create a task; omit `projectId` to create in the Inbox |
+| `ticktick_create_task` | Create a task; omit `projectId` or pass `projectId='inbox'` to create in the Inbox |
 | `ticktick_update_task` | Update a task; use `projectId='inbox'` for inbox tasks |
-| `ticktick_move_task` | Move a task between projects; use `'inbox'` as either project id |
+| `ticktick_move_task` | Move a task between projects; use `'inbox'` as `fromProjectId` or `toProjectId` |
 | `ticktick_complete_task` | Mark a task complete; use `projectId='inbox'` for inbox tasks |
 | `ticktick_delete_task` | Delete a task; use `projectId='inbox'` for inbox tasks |
 
@@ -27,7 +27,9 @@ The TickTick Inbox is not returned by the `/project` API endpoint, so earlier ve
 
 - `ticktick_get_projects` always prepends an `{ id: "inbox", name: "Inbox" }` entry to the list.
 - `ticktick_get_inbox_tasks` reads inbox tasks with no arguments at all.
-- All other tools accept `projectId: "inbox"` to target inbox tasks directly.
+- `ticktick_create_task` accepts `projectId: "inbox"` (or an omitted `projectId`) for Inbox creation.
+- `ticktick_move_task` accepts `fromProjectId: "inbox"` / `toProjectId: "inbox"` for Inbox moves.
+- Other task tools (`get_task`, `update_task`, `complete_task`, `delete_task`) accept `projectId: "inbox"` to target inbox tasks directly.
 
 ## Prerequisites
 
